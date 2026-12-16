@@ -1,0 +1,67 @@
+<!DOCTYPE html>
+<html><head><meta charset="utf-8"><style>body{margin:0;background:#dfe2e7;font-family:'Microsoft YaHei','Segoe UI',sans-serif}.wrap{display:flex;gap:22px;padding:18px}</style></head><body><div class="wrap" id="w"></div>
+<script>
+var S=2;
+function build(W){
+  var f=document.createElement('div');
+  f.style.cssText='width:'+(W*S)+'px;height:'+(760*S)+'px;background:#F4F5F7;padding:'+12*S+'px;box-sizing:border-box;border:1px solid #b9bec7;overflow:hidden';
+  function px(n){return (n*S)+'px';}
+  function box(css,html,flex){var d=document.createElement('div');d.style.cssText=css;if(html!==undefined)d.innerHTML=html;return d;}
+  function card(h){return 'height:'+px(h)+';background:#fff;border:1px solid #E6E9EF;border-radius:'+px(8)+';box-sizing:border-box;';}
+  function cbx(on){return '<span style="display:inline-flex;width:'+px(15)+';height:'+px(15)+';margin-right:'+px(5)+';border:1px solid '+(on?'#009688':'#B0B7C3')+';border-radius:'+px(3)+';background:'+(on?'#009688':'#fff')+';align-items:center;justify-content:center;color:#fff;font-size:'+px(9)+'">'+(on?'✓':'')+'</span>';}
+
+  // row1
+  f.appendChild(box(card(48)+'display:flex;align-items:center;padding:0 '+px(8)+';margin-bottom:'+px(8),
+    '<span style="display:inline-flex;width:'+px(15)+';height:'+px(15)+';border:1px solid #8E99A8;border-radius:50%;align-items:center;justify-content:center;margin-right:'+px(5)+'"><span style="width:'+px(7)+';height:'+px(7)+';background:#009688;border-radius:50%"></span></span>'+
+    '<span style="font-size:'+px(12)+';color:#1F2329;margin-right:'+px(10)+'">USB</span>'+
+    '<span style="display:inline-flex;width:'+px(15)+';height:'+px(15)+';border:1px solid #8E99A8;border-radius:50%;margin-right:'+px(5)+'"></span>'+
+    '<span style="font-size:'+px(12)+';color:#1F2329">蓝牙</span>'+
+    '<span style="flex:1"></span>'+
+    '<span style="font-size:'+px(11)+';color:#E5484D;margin-right:'+px(8)+'">未连接</span>'+
+    '<span style="width:'+px(62)+';height:'+px(34)+';background:#4CAF50;border-radius:'+px(8)+';color:#fff;font-size:'+px(12)+';display:flex;align-items:center;justify-content:center">连接</span>'));
+
+  // row2 params
+  var r2=box('display:flex;margin-bottom:'+px(8));
+  var caps=['波特率','数据位','校验位','停止位'], vals=['115200','8','无','1'];
+  for(var i=0;i<4;i++){
+    r2.appendChild(box(card(46)+'flex:1;position:relative;padding:'+px(5)+' '+px(6)+' 0 '+px(8)+';margin-right:'+(i<3?px(6):'0'),
+      '<div style="font-size:'+px(9)+';color:#9AA3AF;line-height:1.05">'+caps[i]+'</div>'+
+      '<div style="font-size:'+px(11)+';color:#1F2329;margin-top:'+px(2)+';white-space:nowrap">'+vals[i]+'</div>'+
+      '<div style="position:absolute;right:'+px(6)+';bottom:'+px(8)+';font-size:'+px(9)+';color:#7B8794">▾</div>'));
+  }
+  f.appendChild(r2);
+
+  // row3 send
+  f.appendChild(box('display:flex;align-items:center;margin-bottom:'+px(8),
+    '<div style="flex:1;height:'+px(44)+';background:#fff;border:1px solid #E6E9EF;border-radius:'+px(8)+';display:flex;align-items:center;padding:0 '+px(10)+';color:#AEB6C2;font-size:'+px(13)+';box-sizing:border-box">发送内容</div>'+
+    '<div style="width:'+px(62)+';height:'+px(44)+';margin-left:'+px(8)+';background:#2196F3;border-radius:'+px(8)+';color:#fff;font-size:'+px(14)+';display:flex;align-items:center;justify-content:center">发送</div>'));
+
+  // row4 options
+  f.appendChild(box('display:flex;align-items:center;font-size:'+px(11)+';color:#1F2329;margin-bottom:'+px(2),
+    cbx(false)+'<span>定时发送</span><span style="color:#7B8794;margin-left:'+px(2)+'">每</span>'+
+    '<div style="width:'+px(50)+';height:'+px(32)+';margin:0 '+px(4)+';background:#fff;border:1px solid #E6E9EF;border-radius:'+px(8)+';display:flex;align-items:center;justify-content:center;box-sizing:border-box">100</div>'+
+    '<span style="color:#7B8794">ms</span><div style="flex:1"></div>'+cbx(false)+'<span>加回车</span>'));
+
+  // row5 toggle
+  f.appendChild(box('font-size:'+px(12)+';color:#1976D2;font-weight:bold;padding:'+px(8)+' 0','▶ 快捷指令'));
+
+  // row6 encoding
+  f.appendChild(box('display:flex;align-items:center;margin-bottom:'+px(6),
+    '<div style="flex:1;height:'+px(34)+';background:#fff;border:1px solid #E6E9EF;border-radius:'+px(8)+';display:flex;align-items:center;justify-content:space-between;padding:0 '+px(8)+';font-size:'+px(11)+';box-sizing:border-box"><span>UTF-8</span><span style="color:#7B8794;font-size:'+px(9)+'">▾</span></div>'+
+    '<div style="width:'+px(48)+';height:'+px(34)+';margin-left:'+px(8)+';background:#9AA5B1;border-radius:'+px(8)+';color:#fff;font-size:'+px(11)+';display:flex;align-items:center;justify-content:center">清空</div>'+
+    '<div style="width:'+px(48)+';height:'+px(34)+';margin-left:'+px(6)+';background:#4CAF50;border-radius:'+px(8)+';color:#fff;font-size:'+px(11)+';display:flex;align-items:center;justify-content:center">保存</div>'));
+
+  // row7 ts
+  f.appendChild(box('display:flex;align-items:center;font-size:'+px(11)+';color:#1F2329;margin-bottom:'+px(6),
+    cbx(false)+'<span>时间戳</span><div style="flex:1"></div>'+cbx(true)+'<span>滚动</span>'));
+
+  // recv
+  var used=12+48+8+46+8+44+8+32+2+ (12+16)+ 34+6+ 34+6 +12;
+  f.appendChild(box('height:'+px(760-used)+';background:#fff;border:1px solid #E6E9EF;border-radius:'+px(8)+';padding:'+px(10)+';box-sizing:border-box;font-family:Consolas,monospace;font-size:'+px(12)+';line-height:1.65;color:#1F2329;overflow:hidden',
+    '<div><span style="color:#1976D2;font-size:'+px(10.2)+'">[09:52:46.4]</span> OK 已就绪</div>'+
+    '<div><span style="color:#1976D2;font-size:'+px(10.2)+'">[09:52:46.9]</span> +CWJAP:"test",-52</div>'+
+    '<div><span style="color:#1976D2;font-size:'+px(10.2)+'">[09:52:47.2]</span> 长报文换行时，第二行应与报文左边缘对齐，不能掉回时间戳最左边。</div>'));
+  return f;
+}
+[360,411,480].forEach(function(d){document.getElementById('w').appendChild(build(d));});
+</script></body></html>

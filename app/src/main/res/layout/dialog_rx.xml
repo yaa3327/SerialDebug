@@ -1,0 +1,131 @@
+<?xml version="1.0" encoding="utf-8"?>
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:layout_width="match_parent"
+    android:layout_height="wrap_content"
+    android:orientation="vertical"
+    android:paddingLeft="16dp"
+    android:paddingRight="16dp"
+    android:paddingTop="8dp"
+    android:paddingBottom="8dp">
+
+    <LinearLayout
+        android:layout_width="match_parent"
+        android:layout_height="36dp"
+        android:orientation="horizontal"
+        android:gravity="center_vertical"
+        android:layout_marginBottom="8dp">
+
+        <TextView
+            android:layout_width="72dp"
+            android:layout_height="wrap_content"
+            android:text="编码"
+            android:textColor="#1F2329"
+            android:textSize="13dp" />
+
+        <Spinner
+            android:id="@+id/spCharset"
+            android:layout_width="0dp"
+            android:layout_weight="1"
+            android:layout_height="36dp"
+            android:background="@drawable/field_bg" />
+    </LinearLayout>
+
+    <LinearLayout
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:orientation="horizontal">
+
+        <Button
+            android:id="@+id/btnClear"
+            android:layout_width="0dp"
+            android:layout_weight="1"
+            android:layout_height="40dp"
+            android:layout_marginRight="6dp"
+            android:minWidth="0dp"
+            android:minHeight="0dp"
+            android:background="@drawable/btn_gray"
+            android:textColor="#FFFFFF"
+            android:textSize="13dp"
+            android:text="清空" />
+
+        <Button
+            android:id="@+id/btnSave"
+            android:layout_width="0dp"
+            android:layout_weight="1"
+            android:layout_height="40dp"
+            android:minWidth="0dp"
+            android:minHeight="0dp"
+            android:background="@drawable/btn_green"
+            android:textColor="#FFFFFF"
+            android:textSize="13dp"
+            android:text="保存日志" />
+    </LinearLayout>
+
+    <CheckBox
+        android:id="@+id/cbTimestamp"
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="10dp"
+        android:paddingLeft="0dp"
+        android:paddingRight="0dp"
+        android:minWidth="0dp"
+        android:minHeight="0dp"
+        android:text="时间戳"
+        android:textColor="#1F2329"
+        android:textSize="13dp" />
+
+    <LinearLayout
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:orientation="horizontal"
+        android:gravity="center_vertical"
+        android:layout_marginTop="4dp">
+
+        <TextView
+            android:id="@+id/tvGapLabel"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:text="分包间隔"
+            android:textSize="12dp"
+            android:textColor="#7B8794"
+            android:visibility="gone" />
+
+        <EditText
+            android:id="@+id/etGap"
+            android:layout_width="56dp"
+            android:layout_height="32dp"
+            android:layout_marginLeft="8dp"
+            android:background="@drawable/field_bg_plain"
+            android:paddingLeft="4dp"
+            android:paddingRight="4dp"
+            android:gravity="center"
+            android:textSize="12dp"
+            android:singleLine="true"
+            android:inputType="number"
+            android:text="100"
+            android:visibility="gone" />
+
+        <TextView
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_marginLeft="4dp"
+            android:text="ms"
+            android:textSize="12dp"
+            android:textColor="#7B8794" />
+    </LinearLayout>
+
+    <CheckBox
+        android:id="@+id/cbAutoScroll"
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="10dp"
+        android:paddingLeft="0dp"
+        android:paddingRight="0dp"
+        android:minWidth="0dp"
+        android:minHeight="0dp"
+        android:checked="true"
+        android:text="自动滚动"
+        android:textColor="#1F2329"
+        android:textSize="13dp" />
+
+</LinearLayout>

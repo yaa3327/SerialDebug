@@ -1,0 +1,10 @@
+.gradle/
+build/
+.idea/
+local.properties
+keystore.properties
+*.jks
+*.keystore
+.DS_Store
+*.iml
+app/proguard-rules,pro

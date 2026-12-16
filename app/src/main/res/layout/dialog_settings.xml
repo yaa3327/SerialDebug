@@ -1,0 +1,308 @@
+<?xml version="1.0" encoding="utf-8"?>
+<ScrollView xmlns:android="http://schemas.android.com/apk/res/android"
+    android:layout_width="match_parent"
+    android:layout_height="wrap_content">
+
+    <LinearLayout
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:orientation="vertical"
+        android:paddingLeft="18dp"
+        android:paddingRight="18dp"
+        android:paddingTop="10dp"
+        android:paddingBottom="12dp">
+
+        <!-- 发送设置 -->
+        <TextView
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:text="发送设置"
+            android:textColor="#2196F3"
+            android:textStyle="bold"
+            android:textSize="14dp" />
+
+        <View
+            android:layout_width="match_parent"
+            android:layout_height="1dp"
+            android:layout_marginTop="8dp"
+            android:layout_marginBottom="10dp"
+            android:background="#E5E6EB" />
+
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:orientation="horizontal"
+            android:gravity="center_vertical">
+
+            <CheckBox
+                android:id="@+id/cbNewLine"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:singleLine="true"
+                android:paddingLeft="0dp"
+                android:paddingRight="0dp"
+                android:minWidth="0dp"
+                android:minHeight="0dp"
+                android:text="加回车 (\r\n)"
+                android:textColor="#1F2329"
+                android:textSize="13dp" />
+
+            <View
+                android:layout_width="0dp"
+                android:layout_weight="1"
+                android:layout_height="1dp" />
+
+            <CheckBox
+                android:id="@+id/cbTimer"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:paddingLeft="0dp"
+                android:paddingRight="0dp"
+                android:minWidth="0dp"
+                android:minHeight="0dp"
+                android:text="定时发送"
+                android:textColor="#1F2329"
+                android:textSize="13dp" />
+
+            <EditText
+                android:id="@+id/etTimerGap"
+                android:layout_width="56dp"
+                android:layout_height="32dp"
+                android:layout_marginLeft="8dp"
+                android:background="@drawable/field_bg_plain"
+                android:paddingLeft="4dp"
+                android:paddingRight="4dp"
+                android:gravity="center"
+                android:textSize="12dp"
+                android:singleLine="true"
+                android:inputType="number"
+                android:text="100" />
+
+            <TextView
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:layout_marginLeft="4dp"
+                android:text="ms"
+                android:textSize="12dp"
+                android:textColor="#7B8794" />
+        </LinearLayout>
+
+        <TextView
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="14dp"
+            android:text="快捷指令"
+            android:textColor="#1F2329"
+            android:textStyle="bold"
+            android:textSize="13dp" />
+
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:orientation="horizontal"
+            android:layout_marginTop="8dp">
+
+            <Button
+                android:id="@+id/btnCmd1"
+                android:layout_width="0dp"
+                android:layout_weight="1"
+                android:layout_height="36dp"
+                android:layout_marginRight="5dp"
+                android:minWidth="0dp"
+                android:minHeight="0dp"
+                android:background="@drawable/btn_blue"
+                android:textColor="#FFFFFF"
+                android:textSize="12dp"
+                android:text="AT+RST" />
+
+            <Button
+                android:id="@+id/btnCmd2"
+                android:layout_width="0dp"
+                android:layout_weight="1"
+                android:layout_height="36dp"
+                android:minWidth="0dp"
+                android:minHeight="0dp"
+                android:background="@drawable/btn_blue"
+                android:textColor="#FFFFFF"
+                android:textSize="12dp"
+                android:text="AT+GMR" />
+        </LinearLayout>
+
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:orientation="horizontal"
+            android:layout_marginTop="6dp">
+
+            <Button
+                android:id="@+id/btnCmd3"
+                android:layout_width="0dp"
+                android:layout_weight="1"
+                android:layout_height="36dp"
+                android:layout_marginRight="5dp"
+                android:minWidth="0dp"
+                android:minHeight="0dp"
+                android:background="@drawable/btn_blue"
+                android:textColor="#FFFFFF"
+                android:textSize="12dp"
+                android:text="AT+CWLAP" />
+
+            <Button
+                android:id="@+id/btnCmd4"
+                android:layout_width="0dp"
+                android:layout_weight="1"
+                android:layout_height="36dp"
+                android:minWidth="0dp"
+                android:minHeight="0dp"
+                android:background="@drawable/btn_blue"
+                android:textColor="#FFFFFF"
+                android:textSize="12dp"
+                android:text="GET_DATA" />
+        </LinearLayout>
+
+        <!-- 报文设置 -->
+        <TextView
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="18dp"
+            android:text="报文设置"
+            android:textColor="#2196F3"
+            android:textStyle="bold"
+            android:textSize="14dp" />
+
+        <View
+            android:layout_width="match_parent"
+            android:layout_height="1dp"
+            android:layout_marginTop="8dp"
+            android:layout_marginBottom="10dp"
+            android:background="#E5E6EB" />
+
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="36dp"
+            android:orientation="horizontal"
+            android:gravity="center_vertical">
+
+            <TextView
+                android:layout_width="72dp"
+                android:layout_height="wrap_content"
+                android:text="编码"
+                android:textColor="#1F2329"
+                android:textSize="13dp" />
+
+            <Spinner
+                android:id="@+id/spCharset"
+                android:layout_width="0dp"
+                android:layout_weight="1"
+                android:layout_height="36dp"
+                android:background="@drawable/field_bg" />
+        </LinearLayout>
+
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:orientation="horizontal"
+            android:layout_marginTop="10dp">
+
+            <Button
+                android:id="@+id/btnClear"
+                android:layout_width="0dp"
+                android:layout_weight="1"
+                android:layout_height="36dp"
+                android:layout_marginRight="6dp"
+                android:minWidth="0dp"
+                android:minHeight="0dp"
+                android:background="@drawable/btn_gray"
+                android:textColor="#FFFFFF"
+                android:textSize="13dp"
+                android:text="清空" />
+
+            <Button
+                android:id="@+id/btnSave"
+                android:layout_width="0dp"
+                android:layout_weight="1"
+                android:layout_height="36dp"
+                android:minWidth="0dp"
+                android:minHeight="0dp"
+                android:background="@drawable/btn_green"
+                android:textColor="#FFFFFF"
+                android:textSize="13dp"
+                android:text="保存日志" />
+        </LinearLayout>
+
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:orientation="horizontal"
+            android:gravity="center_vertical"
+            android:layout_marginTop="12dp">
+
+            <CheckBox
+                android:id="@+id/cbTimestamp"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:checked="true"
+                android:paddingLeft="0dp"
+                android:paddingRight="0dp"
+                android:minWidth="0dp"
+                android:minHeight="0dp"
+                android:text="时间戳"
+                android:textColor="#1F2329"
+                android:textSize="13dp" />
+
+            <TextView
+                android:id="@+id/tvGapLabel"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:layout_marginLeft="10dp"
+                android:text="分包间隔"
+                android:textSize="12dp"
+                android:textColor="#7B8794"
+                android:visibility="gone" />
+
+            <EditText
+                android:id="@+id/etGap"
+                android:layout_width="56dp"
+                android:layout_height="32dp"
+                android:layout_marginLeft="6dp"
+                android:background="@drawable/field_bg_plain"
+                android:paddingLeft="4dp"
+                android:paddingRight="4dp"
+                android:gravity="center"
+                android:textSize="12dp"
+                android:singleLine="true"
+                android:inputType="number"
+                android:text="100"
+                android:visibility="gone" />
+
+            <TextView
+                android:id="@+id/tvGapMs"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:layout_marginLeft="4dp"
+                android:text="ms"
+                android:textSize="12dp"
+                android:textColor="#7B8794"
+                android:visibility="gone" />
+
+            <View
+                android:layout_width="0dp"
+                android:layout_weight="1"
+                android:layout_height="1dp" />
+
+            <CheckBox
+                android:id="@+id/cbAutoScroll"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:checked="true"
+                android:paddingLeft="0dp"
+                android:paddingRight="0dp"
+                android:minWidth="0dp"
+                android:minHeight="0dp"
+                android:text="自动滚动"
+                android:textColor="#1F2329"
+                android:textSize="13dp" />
+        </LinearLayout>
+
+    </LinearLayout>
+</ScrollView>

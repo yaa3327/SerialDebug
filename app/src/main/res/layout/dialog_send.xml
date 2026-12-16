@@ -1,0 +1,122 @@
+<?xml version="1.0" encoding="utf-8"?>
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:layout_width="match_parent"
+    android:layout_height="wrap_content"
+    android:orientation="vertical"
+    android:paddingLeft="16dp"
+    android:paddingRight="16dp"
+    android:paddingTop="8dp"
+    android:paddingBottom="8dp">
+
+    <CheckBox
+        android:id="@+id/cbNewLine"
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"
+        android:paddingLeft="0dp"
+        android:paddingRight="0dp"
+        android:minWidth="0dp"
+        android:minHeight="0dp"
+        android:text="加回车 (\\r\\n)"
+        android:textColor="#1F2329"
+        android:textSize="13dp" />
+
+    <LinearLayout
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:orientation="horizontal"
+        android:gravity="center_vertical"
+        android:layout_marginTop="6dp">
+
+        <CheckBox
+            android:id="@+id/cbTimer"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:paddingLeft="0dp"
+            android:paddingRight="0dp"
+            android:minWidth="0dp"
+            android:minHeight="0dp"
+            android:text="定时发送"
+            android:textColor="#1F2329"
+            android:textSize="13dp" />
+
+        <EditText
+            android:id="@+id/etTimerGap"
+            android:layout_width="56dp"
+            android:layout_height="32dp"
+            android:layout_marginLeft="8dp"
+            android:background="@drawable/field_bg_plain"
+            android:paddingLeft="4dp"
+            android:paddingRight="4dp"
+            android:gravity="center"
+            android:textSize="12dp"
+            android:singleLine="true"
+            android:inputType="number"
+            android:text="100" />
+
+        <TextView
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_marginLeft="4dp"
+            android:text="ms"
+            android:textSize="12dp"
+            android:textColor="#7B8794" />
+    </LinearLayout>
+
+    <TextView
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="12dp"
+        android:text="快捷指令"
+        android:textColor="#1F2329"
+        android:textStyle="bold"
+        android:textSize="13dp" />
+
+    <Button
+        android:id="@+id/btnCmd1"
+        android:layout_width="match_parent"
+        android:layout_height="40dp"
+        android:layout_marginTop="6dp"
+        android:minWidth="0dp"
+        android:minHeight="0dp"
+        android:background="@drawable/btn_blue"
+        android:textColor="#FFFFFF"
+        android:textSize="13dp"
+        android:text="AT+RST" />
+
+    <Button
+        android:id="@+id/btnCmd2"
+        android:layout_width="match_parent"
+        android:layout_height="40dp"
+        android:layout_marginTop="6dp"
+        android:minWidth="0dp"
+        android:minHeight="0dp"
+        android:background="@drawable/btn_blue"
+        android:textColor="#FFFFFF"
+        android:textSize="13dp"
+        android:text="AT+GMR" />
+
+    <Button
+        android:id="@+id/btnCmd3"
+        android:layout_width="match_parent"
+        android:layout_height="40dp"
+        android:layout_marginTop="6dp"
+        android:minWidth="0dp"
+        android:minHeight="0dp"
+        android:background="@drawable/btn_blue"
+        android:textColor="#FFFFFF"
+        android:textSize="13dp"
+        android:text="AT+CWLAP" />
+
+    <Button
+        android:id="@+id/btnCmd4"
+        android:layout_width="match_parent"
+        android:layout_height="40dp"
+        android:layout_marginTop="6dp"
+        android:minWidth="0dp"
+        android:minHeight="0dp"
+        android:background="@drawable/btn_blue"
+        android:textColor="#FFFFFF"
+        android:textSize="13dp"
+        android:text="GET_DATA" />
+
+</LinearLayout>

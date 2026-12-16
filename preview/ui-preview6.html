@@ -1,0 +1,63 @@
+<!DOCTYPE html>
+<html><head><meta charset="utf-8"><style>
+body{margin:0;background:#e9e9e9;font-family:'Microsoft YaHei','Segoe UI',sans-serif}
+.wrap{display:flex;gap:24px;padding:20px}
+</style></head><body><div class="wrap" id="w"></div>
+<script>
+var S=2;
+function build(dpW){
+  var f=document.createElement('div');
+  f.style.cssText='width:'+(dpW*S)+'px;height:'+(800*S)+'px;background:#F5F5F5;padding:'+12*S+'px;box-sizing:border-box;border:1px solid #aaa;overflow:hidden';
+  function el(css,html){var d=document.createElement('div');d.style.cssText=css;if(html!==undefined)d.innerHTML=html;return d;}
+  var G=8*S;
+  // 1 顶部状态
+  f.appendChild(el('display:flex;align-items:center;height:'+46*S+'px;background:#fff;border:1px solid #E0E0E0;border-radius:'+6*S+'px;padding:0 '+10*S+'px;margin-bottom:'+G+'px;box-sizing:border-box;font-size:'+12*S+'px;color:#333',
+    '<span style="color:#009688">◉</span><span style="margin:0 '+3*S+'px 0 '+2*S+'px">USB</span><span style="color:#bbb">○</span><span style="margin-left:'+2*S+'px">蓝牙</span>'+
+    '<span style="flex:1"></span><span style="font-size:'+11*S+'px;font-weight:bold;color:#E53935">未连接</span>'));
+  // 2 参数 4 卡
+  var total=dpW-24;
+  var gap=6*S, gsum=18*S;
+  var unit=(total*S-gsum)/(1.55+0.65+1.0+0.65);
+  var ws=[1.55,0.65,1.0,0.65], caps=['波特率','数据位','校验位','停止位'], vals=['115200','8','无','1'];
+  var row=el('display:flex;margin-bottom:'+G+'px');
+  for(var i=0;i<4;i++){
+    row.appendChild(el('width:'+Math.round(unit*ws[i])+'px;height:'+46*S+'px;background:#fff;border:1px solid #E0E0E0;border-radius:'+6*S+'px;position:relative;box-sizing:border-box;padding:'+4*S+'px '+6*S+'px 0 '+8*S+'px;margin-right:'+(i<3?gap:0)+'px',
+      '<div style="font-size:'+9*S+'px;color:#9E9E9E;line-height:1.1;white-space:nowrap">'+caps[i]+'</div>'+
+      '<div style="font-size:'+11*S+'px;color:#222;margin-top:'+(2*S)+'px;white-space:nowrap;overflow:hidden">'+vals[i]+'</div>'+
+      '<div style="position:absolute;right:'+5*S+'px;bottom:'+8*S+'px;font-size:'+9*S+'px;color:#757575">▾</div>'));
+  }
+  f.appendChild(row);
+  // 3 连接按钮
+  f.appendChild(el('height:'+40*S+'px;background:#66BB6A;border-radius:'+6*S+'px;color:#fff;font-size:'+13*S+'px;display:flex;align-items:center;justify-content:center;margin-bottom:'+G+'px','连接'));
+  // 4 发送行
+  f.appendChild(el('display:flex;margin-bottom:'+6*S+'px',
+    '<div style="flex:1;height:'+42*S+'px;background:#fff;border:1px solid #E0E0E0;border-radius:'+6*S+'px;display:flex;align-items:center;padding:0 '+10*S+'px;color:#BDBDBD;font-size:'+13*S+'px;box-sizing:border-box">发送内容</div>'+
+    '<div style="width:'+60*S+'px;height:'+42*S+'px;margin-left:'+8*S+'px;background:#42A5F5;border-radius:'+6*S+'px;color:#fff;font-size:'+13*S+'px;display:flex;align-items:center;justify-content:center">发送</div>'));
+  // 5 定时行
+  var cb='<span style="width:'+13*S+'px;height:'+13*S+'px;border:1px solid #999;display:inline-block;vertical-align:middle;margin-right:'+4*S+'px"></span>';
+  f.appendChild(el('display:flex;align-items:center;font-size:'+11*S+'px;color:#333;margin-bottom:'+2*S+'px',
+    '<span style="display:flex;align-items:center">'+cb+'定时发送</span>'+
+    '<span style="color:#777;margin-left:'+6*S+'px">每</span>'+
+    '<div style="width:'+52*S+'px;height:'+32*S+'px;margin:0 '+4*S+'px;background:#fff;border:1px solid #E0E0E0;border-radius:'+6*S+'px;display:flex;align-items:center;justify-content:center;box-sizing:border-box">100</div>'+
+    '<span style="color:#777">ms</span><div style="flex:1"></div>'+
+    '<span style="display:flex;align-items:center">'+cb+'加回车</span>'));
+  // 6 快捷开关
+  f.appendChild(el('font-size:'+12*S+'px;color:#1976D2;font-weight:bold;padding:'+8*S+'px 0px','▶ 快捷指令'));
+  // 7 编码行
+  f.appendChild(el('display:flex;align-items:center;margin-bottom:'+6*S+'px',
+    '<div style="flex:1;height:'+36*S+'px;background:#fff;border:1px solid #E0E0E0;border-radius:'+6*S+'px;display:flex;align-items:center;justify-content:space-between;padding:0 '+8*S+'px;font-size:'+12*S+'px;box-sizing:border-box"><span>UTF-8</span><span style="color:#757575;font-size:'+9*S+'px">▾</span></div>'+
+    '<div style="width:'+48*S+'px;height:'+32*S+'px;margin-left:'+8*S+'px;background:#9E9E9E;border-radius:'+6*S+'px;color:#fff;font-size:'+11*S+'px;display:flex;align-items:center;justify-content:center">清空</div>'+
+    '<div style="width:'+48*S+'px;height:'+32*S+'px;margin-left:'+6*S+'px;background:#66BB6A;border-radius:'+6*S+'px;color:#fff;font-size:'+11*S+'px;display:flex;align-items:center;justify-content:center">保存</div>'));
+  // 8 时间戳行
+  f.appendChild(el('display:flex;align-items:center;font-size:'+11*S+'px;color:#333;margin-bottom:'+6*S+'px',
+    '<span style="display:flex;align-items:center">'+cb+'时间戳</span><div style="flex:1"></div>'+
+    '<span style="display:flex;align-items:center"><span style="width:'+14*S+'px;height:'+14*S+'px;background:#009688;color:#fff;font-size:'+10*S+'px;display:inline-flex;align-items:center;justify-content:center;margin-right:'+4*S+'px">✓</span>滚动</span>'));
+  // 9 接收区
+  f.appendChild(el('height:'+424*S+'px;background:#fff;border:1px solid #E0E0E0;border-radius:'+6*S+'px;padding:'+10*S+'px;box-sizing:border-box;font-family:Consolas,monospace;font-size:'+12*S+'px;line-height:1.6;color:#222;overflow:hidden',
+    '<div><span style="color:#1976D2;font-size:'+10.2*S+'px">[09:52:46.4]</span> OK 已就绪</div>'+
+    '<div><span style="color:#1976D2;font-size:'+10.2*S+'px">[09:52:46.9]</span> +CWJAP:"test",-52</div>'+
+    '<div><span style="color:#1976D2;font-size:'+10.2*S+'px">[09:52:47.2]</span> 长报文换行时第二行应与报文左边缘对齐，不要掉回时间戳最左边去，这样才能一眼看出同一条报文。</div>'));
+  return f;
+}
+[360,411,480].forEach(function(d){document.getElementById('w').appendChild(build(d));});
+</script></body></html>

@@ -1,0 +1,93 @@
+<!DOCTYPE html>
+<html><head><meta charset="utf-8"><style>
+body{margin:0;background:#ddd;font-family:'Microsoft YaHei',sans-serif}
+.wrap{display:flex;gap:28px;padding:24px}
+.frame{background:#fff;border:1px solid #999}
+</style></head><body><div class="wrap" id="w"></div>
+<script>
+function build(dp){
+  var S=2;
+  var f=document.createElement('div'); f.className='frame';
+  f.style.width=(dp*S)+'px'; f.style.height='720px';
+  var root=document.createElement('div');
+  root.style.cssText='width:100%;height:100%;background:#F5F5F5;padding:12px;box-sizing:border-box;';
+  function px(n){return (n*S)+'px';}
+
+  // row1 mode + status
+  var r1=document.createElement('div');
+  r1.style.cssText='display:flex;align-items:center;height:'+px(44)+';background:#fff;border:1px solid #E0E0E0;border-radius:'+px(6)+';padding:0 '+px(10)+';margin-bottom:'+px(8)+';box-sizing:border-box;';
+  r1.innerHTML='<div style="display:flex;align-items:center;font-size:'+px(12)+';color:#333;gap:'+px(14)+'"><span style="color:#009688">◉</span><span>USB</span><span style="color:#bbb">○</span><span>蓝牙</span></div>'+
+    '<div style="flex:1;text-align:right;font-size:'+px(11)+';font-weight:bold;color:#E53935;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;margin-left:'+px(10)+'">未连接</div>';
+  root.appendChild(r1);
+
+  // row2 param field cards
+  var r2=document.createElement('div');
+  r2.style.cssText='display:flex;margin-bottom:'+px(8)+';';
+  function field(w,cap,val){
+    return '<div style="width:'+w+'px;height:'+px(44)+';background:#fff;border:1px solid #E0E0E0;border-radius:'+px(6)+';box-sizing:border-box;padding:'+px(4)+' '+px(6)+' 0 '+px(8)+';position:relative;overflow:hidden">'+
+      '<div style="font-size:'+px(9)+';color:#9E9E9E;line-height:1.2">'+cap+'</div>'+
+      '<div style="font-size:'+px(12)+';color:#222;margin-top:'+px(3)+';white-space:nowrap;overflow:hidden">'+val+'</div>'+
+      '<div style="position:absolute;right:'+px(5)+';bottom:'+px(9)+';font-size:'+px(9)+';color:#757575">▾</div></div>';
+  }
+  var avail=dp-24-52-26;
+  var t=avail/(1.5+0.6+0.95+0.6);
+  r2.innerHTML=field(t*1.5,'波特','115200')+'<div style="width:'+px(6)+'"></div>'+
+    field(t*0.6,'数据','8')+'<div style="width:'+px(6)+'"></div>'+
+    field(t*0.95,'校验','无')+'<div style="width:'+px(6)+'"></div>'+
+    field(t*0.6,'停止','1')+'<div style="width:'+px(8)+'"></div>'+
+    '<div style="width:'+px(52)+';height:'+px(44)+';background:#66BB6A;border-radius:'+px(6)+';color:#fff;font-size:'+px(12)+';display:flex;align-items:center;justify-content:center">连接</div>';
+  root.appendChild(r2);
+
+  // row3 send
+  var r3=document.createElement('div');
+  r3.style.cssText='display:flex;align-items:center;margin-bottom:'+px(6)+';';
+  r3.innerHTML='<div style="flex:1;height:'+px(42)+';background:#fff;border:1px solid #E0E0E0;border-radius:'+px(6)+';display:flex;align-items:center;padding:0 '+px(10)+';color:#BDBDBD;font-size:'+px(13)+';box-sizing:border-box">发送内容</div>'+
+   '<div style="width:'+px(60)+';height:'+px(42)+';margin-left:'+px(8)+';background:#42A5F5;border-radius:'+px(6)+';color:#fff;font-size:'+px(13)+';display:flex;align-items:center;justify-content:center">发送</div>';
+  root.appendChild(r3);
+
+  // row4 timer
+  var r4=document.createElement('div');
+  r4.style.cssText='display:flex;align-items:center;margin-bottom:'+px(2)+';font-size:'+px(11)+';color:#333;';
+  var box='<span style="width:'+px(13)+';height:'+px(13)+';border:1px solid #999;display:inline-block;margin-right:'+px(4)+'"></span>';
+  r4.innerHTML='<span style="display:flex;align-items:center">'+box+'定时发送</span>'+
+   '<span style="margin-left:'+px(6)+';color:#777">每</span>'+
+   '<div style="width:'+px(52)+';height:'+px(32)+';margin:0 '+px(4)+';background:#fff;border:1px solid #E0E0E0;border-radius:'+px(6)+';display:flex;align-items:center;justify-content:center;box-sizing:border-box">100</div>'+
+   '<span style="color:#777">ms</span><div style="flex:1"></div>'+
+   '<span style="display:flex;align-items:center">'+box+'加回车</span>';
+  root.appendChild(r4);
+
+  // row5 toggle
+  var r5=document.createElement('div');
+  r5.style.cssText='font-size:'+px(12)+';color:#1976D2;font-weight:bold;padding:'+px(8)+' 0;';
+  r5.textContent='▶ 快捷指令';
+  root.appendChild(r5);
+
+  // row6 encoding + clear/save
+  var r6=document.createElement('div');
+  r6.style.cssText='display:flex;align-items:center;margin-bottom:'+px(6)+';';
+  r6.innerHTML='<div style="flex:1;height:'+px(36)+';background:#fff;border:1px solid #E0E0E0;border-radius:'+px(6)+';display:flex;align-items:center;justify-content:space-between;padding:0 '+px(6)+' 0 '+px(8)+';font-size:'+px(12)+';box-sizing:border-box"><span>UTF-8</span><span style="color:#757575;font-size:'+px(9)+'">▾</span></div>'+
+   '<div style="width:'+px(48)+';height:'+px(32)+';margin-left:'+px(8)+';background:#9E9E9E;border-radius:'+px(6)+';color:#fff;font-size:'+px(11)+';display:flex;align-items:center;justify-content:center">清空</div>'+
+   '<div style="width:'+px(48)+';height:'+px(32)+';margin-left:'+px(6)+';background:#66BB6A;border-radius:'+px(6)+';color:#fff;font-size:'+px(11)+';display:flex;align-items:center;justify-content:center">保存</div>';
+  root.appendChild(r6);
+
+  // row7 timestamp + scroll
+  var r7=document.createElement('div');
+  r7.style.cssText='display:flex;align-items:center;margin-bottom:'+px(6)+';font-size:'+px(11)+';color:#333;';
+  r7.innerHTML='<span style="display:flex;align-items:center">'+box+'时间戳</span>'+
+   '<div style="flex:1"></div>'+
+   '<span style="display:flex;align-items:center"><span style="width:'+px(14)+';height:'+px(14)+';background:#009688;color:#fff;font-size:'+px(10)+';display:inline-flex;align-items:center;justify-content:center;margin-right:'+px(4)+'">✓</span>滚动</span>';
+  root.appendChild(r7);
+
+  // recv area
+  var used=12+44+8+44+8+42+6+30+2+34+6+36+6+28+6+12;
+  var r8=document.createElement('div');
+  r8.style.cssText='height:'+px(720-12-44-8-44-8-42-6-30-2-34-6-36-6-28-6-12)+';background:#fff;border:1px solid #E0E0E0;border-radius:'+px(6)+';padding:'+px(10)+';box-sizing:border-box;font-family:Consolas,monospace;font-size:'+px(12)+';line-height:1.55;color:#222;overflow:hidden';
+  r8.innerHTML='<div><span style="color:#1976D2;font-size:'+px(10.2)+'">[09:52:46.4]</span> OK 已就绪</div>'+
+    '<div><span style="color:#1976D2;font-size:'+px(10.2)+'">[09:52:46.9]</span> +CWJAP:"test",-52,abc</div>'+
+    '<div><span style="color:#1976D2;font-size:'+px(10.2)+'">[09:52:47.2]</span> 这是一段比较长的报文，用来验证换行的时候第二行会跟第一行的报文左边缘对齐，而不是掉到最左边去。</div>';
+  root.appendChild(r8);
+
+  f.appendChild(root); return f;
+}
+[360,411,480].forEach(function(d){ document.getElementById('w').appendChild(build(d)); });
+</script></body></html>
