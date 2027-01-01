@@ -30,6 +30,7 @@ import android.text.TextUtils;
 import android.text.style.ForegroundColorSpan;
 import android.text.style.LeadingMarginSpan;
 import android.text.style.RelativeSizeSpan;
+import android.util.TypedValue;
 import android.view.View;
 import android.widget.AdapterView;
 import android.widget.ArrayAdapter;
@@ -40,6 +41,7 @@ import android.widget.EditText;
 import android.widget.LinearLayout;
 import android.widget.RadioGroup;
 import android.widget.ScrollView;
+import android.widget.SeekBar;
 import android.widget.Spinner;
 import android.widget.TextView;
 import android.widget.Toast;
@@ -86,6 +88,14 @@ public class MainActivity extends Activity {
     private TextView tvGapMs;
     /** 定时发送间隔输入框 */
     private EditText etTimerGap;
+
+    /** 日志区字号（设置页一条 SeekBar，拖动即时生效） */
+    private SeekBar sbLogSize;
+    private TextView tvLogSize;
+    private TextView tvLogPreview;
+    private static final int LOG_TEXT_MIN = 10;
+    private static final int LOG_TEXT_MAX = 20;
+    private static final int LOG_TEXT_DEF = 12;
 
     /** 接收/发送共用的编码下拉，含 HEX（十六进制）方式 */
     private static final String[] CHARSET_NAMES = {
@@ -294,6 +304,9 @@ public class MainActivity extends Activity {
         etGap = (EditText) settingsView.findViewById(R.id.etGap);
         tvGapLabel = (TextView) settingsView.findViewById(R.id.tvGapLabel);
         tvGapMs = (TextView) settingsView.findViewById(R.id.tvGapMs);
+        sbLogSize = (SeekBar) settingsView.findViewById(R.id.sbLogSize);
+        tvLogSize = (TextView) settingsView.findViewById(R.id.tvLogSize);
+        tvLogPreview = (TextView) settingsView.findViewById(R.id.tvLogPreview);
 
         cbTimestamp.setOnCheckedChangeListener(new CompoundButton.OnCheckedChangeListener() {
             @Override
@@ -390,6 +403,25 @@ public class MainActivity extends Activity {
         tvGapLabel.setVisibility(gapVis);
         etGap.setVisibility(gapVis);
         tvGapMs.setVisibility(gapVis);
+
+        // 日志字号：拖动即时改字号并同步预览，松手写入设置
+        sbLogSize.setMax(LOG_TEXT_MAX - LOG_TEXT_MIN);
+        sbLogSize.setProgress(prefs.getInt("logSize", LOG_TEXT_DEF) - LOG_TEXT_MIN);
+        sbLogSize.setOnSeekBarChangeListener(new SeekBar.OnSeekBarChangeListener() {
+            @Override
+            public void onProgressChanged(SeekBar bar, int progress, boolean fromUser) {
+                applyLogTextSize(LOG_TEXT_MIN + progress);
+            }
+
+            @Override
+            public void onStartTrackingTouch(SeekBar bar) { }
+
+            @Override
+            public void onStopTrackingTouch(SeekBar bar) {
+                prefs.edit().putInt("logSize", LOG_TEXT_MIN + bar.getProgress()).apply();
+            }
+        });
+        applyLogTextSize(prefs.getInt("logSize", LOG_TEXT_DEF));
 
         findViewById(R.id.tvParamBar).setOnClickListener(new View.OnClickListener() {
             @Override
@@ -682,6 +714,35 @@ public class MainActivity extends Activity {
     /** dp 转像素 */
     private int dp(int value) {
         return (int) (value * getResources().getDisplayMetrics().density + 0.5f);
+    }
+
+    /** 应用日志字号：正文与行距一起缩放，设置页预览同步跟着变 */
+    private void applyLogTextSize(int sp) {
+        if (sp < LOG_TEXT_MIN) sp = LOG_TEXT_MIN;
+        if (sp > LOG_TEXT_MAX) sp = LOG_TEXT_MAX;
+        if (tvReceive != null) {
+            tvReceive.setTextSize(TypedValue.COMPLEX_UNIT_SP, sp);
+            tvReceive.setLineSpacing(dp(sp / 4), 1f);
+        }
+        if (tvLogPreview != null) {
+            tvLogPreview.setTextSize(TypedValue.COMPLEX_UNIT_SP, sp);
+            tvLogPreview.setLineSpacing(dp(sp / 4), 1f);
+            tvLogPreview.setText(buildLogPreview());
+        }
+        if (tvLogSize != null) {
+            tvLogSize.setText(String.valueOf(sp));
+        }
+    }
+
+    /** 设置页里的日志预览：与日志区同一套渲染（蓝色小号时间戳 + 顶格报文） */
+    private CharSequence buildLogPreview() {
+        String stamp = "[14:32:05] ";
+        SpannableStringBuilder sb = new SpannableStringBuilder();
+        sb.append(stamp);
+        sb.setSpan(new RelativeSizeSpan(0.85f), 0, stamp.length(), Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
+        sb.setSpan(new ForegroundColorSpan(TIMESTAMP_COLOR), 0, stamp.length(), Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
+        sb.append("AT+CSQ\n+CSQ: 20,99");
+        return sb;
     }
 
     /** 编辑某个快捷指令：改中文说明和实际发送的指令 */
@@ -1403,6 +1464,7 @@ public class MainActivity extends Activity {
                     .putBoolean("autoscroll", cbAutoScroll.isChecked())
                     .putString("timerGap", etTimerGap.getText().toString())
                     .putString("packetGap", etGap.getText().toString())
+                    .putInt("logSize", LOG_TEXT_MIN + sbLogSize.getProgress())
                     .apply();
         }
         disconnectTransport();

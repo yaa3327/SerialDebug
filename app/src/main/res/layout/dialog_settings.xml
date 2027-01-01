@@ -178,6 +178,53 @@
                 android:background="@drawable/field_bg" />
         </LinearLayout>
 
+        <!-- 日志字号：拖动即时改主界面日志区字号，松手保存 -->
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="36dp"
+            android:layout_marginTop="6dp"
+            android:orientation="horizontal"
+            android:gravity="center_vertical">
+
+            <TextView
+                android:layout_width="72dp"
+                android:layout_height="wrap_content"
+                android:text="字号"
+                android:textColor="#1F2329"
+                android:textSize="13dp" />
+
+            <SeekBar
+                android:id="@+id/sbLogSize"
+                android:layout_width="0dp"
+                android:layout_weight="1"
+                android:layout_height="36dp" />
+
+            <TextView
+                android:id="@+id/tvLogSize"
+                android:layout_width="34dp"
+                android:layout_height="wrap_content"
+                android:gravity="end"
+                android:text="12"
+                android:textColor="#1F2329"
+                android:textSize="13dp" />
+        </LinearLayout>
+
+        <!-- 预览：和日志区同款渲染，字号跟着上面一起变 -->
+        <TextView
+            android:id="@+id/tvLogPreview"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="6dp"
+            android:background="@drawable/field_bg_plain"
+            android:fontFamily="monospace"
+            android:lineSpacingExtra="3dp"
+            android:paddingLeft="10dp"
+            android:paddingRight="10dp"
+            android:paddingTop="8dp"
+            android:paddingBottom="8dp"
+            android:textColor="#1F2329"
+            android:textSize="12dp" />
+
         <LinearLayout
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
