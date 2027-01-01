@@ -19,6 +19,11 @@
     <!-- 保存接收日志到公共 Download 目录（Android 9 及以下需要） -->
     <uses-permission android:name="android.permission.WRITE_EXTERNAL_STORAGE" android:maxSdkVersion="28" />
 
+    <!-- 连接期间常驻前台服务，保证后台继续收数据 -->
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_CONNECTED_DEVICE" />
+    <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
+
     <!-- 应用主体配置 -->
  <application
     android:allowBackup="true"
@@ -35,6 +40,11 @@
                 <category android:name="android.intent.category.LAUNCHER" />
             </intent-filter>
         </activity>
+
+        <service
+            android:name=".SerialKeepAliveService"
+            android:exported="false"
+            android:foregroundServiceType="connectedDevice" />
         
     </application>
 

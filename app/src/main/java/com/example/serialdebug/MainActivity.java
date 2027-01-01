@@ -37,6 +37,7 @@ import android.widget.Button;
 import android.widget.CheckBox;
 import android.widget.CompoundButton;
 import android.widget.EditText;
+import android.widget.LinearLayout;
 import android.widget.RadioGroup;
 import android.widget.ScrollView;
 import android.widget.Spinner;
@@ -114,6 +115,47 @@ public class MainActivity extends Activity {
     private byte[] pendingBytes = new byte[0];
     /** 上一批数据的时间，用于判断是否另起一行 */
     private long lastChunkTimestamp = 0L;
+    /** 报文末尾是否已经处在行首（空文本按已在行首处理，避免第一行前多一个空行） */
+    private boolean logAtLineStart = true;
+    /** 待写入接收区的日志段（同一帧内多次收到数据会合并成一次写入） */
+    private final java.util.ArrayList<CharSequence> pendingLogSegments = new java.util.ArrayList<>();
+    private final Handler uiHandler = new Handler(Looper.getMainLooper());
+    /** 用户手指是否正按在报文区（拖动/选中），此时不去动滚动位置 */
+    private boolean logTouching = false;
+    /** 日志最长字符数，超出后从头裁掉，避免日志越长越卡、滑不动 */
+    private static final int MAX_LOG_CHARS = 120000;
+    /** 把队列里的日志一次性写入：既合并了高频刷新，也在选中文本时自动等待 */
+    private final Runnable flushPendingLog = new Runnable() {
+        @Override
+        public void run() {
+            if (pendingLogSegments.isEmpty()) return;
+            if (tvReceive == null) return;
+            if (tvReceive.hasSelection()) {
+                uiHandler.postDelayed(this, 200);
+                return;
+            }
+            final int keepY = svReceive.getScrollY();
+            SpannableStringBuilder all = new SpannableStringBuilder();
+            for (CharSequence seg : pendingLogSegments) all.append(seg);
+            pendingLogSegments.clear();
+            tvReceive.append(all);
+            boolean trimmed = trimLog();
+            if (cbAutoScroll.isChecked()) {
+                scrollLogToBottom();
+            } else if (!trimmed) {
+                // 不自动滚动：内容变长后若视口被系统挪动，拉回原位置
+                svReceive.post(new Runnable() {
+                    @Override
+                    public void run() {
+                        if (!logTouching && !tvReceive.hasSelection()
+                                && svReceive.getScrollY() != keepY) {
+                            svReceive.scrollTo(0, keepY);
+                        }
+                    }
+                });
+            }
+        }
+    };
     private final SimpleDateFormat timeFormat = new SimpleDateFormat("mm:ss.S", Locale.US);
     /** 保存失败后等待存储权限的场景标记 */
     private boolean pendingSaveAfterPermission = false;
@@ -155,8 +197,13 @@ public class MainActivity extends Activity {
             runOnUiThread(new Runnable() {
                 @Override
                 public void run() {
-                    tvStatus.setText("错误 - " + message);
-                    showToast(message);
+                    // USB 线被拔掉或端口失效：直接回到未连接，不用强制退出再重进
+                    if (message != null && message.contains("USB")) {
+                        handleUsbLost("设备已断开");
+                    } else {
+                        tvStatus.setText("错误 - " + message);
+                        showToast(message);
+                    }
                 }
             });
         }
@@ -169,9 +216,11 @@ public class MainActivity extends Activity {
                     tvStatus.setText(message);
                     if (message.contains("已连接") && !message.contains("断开")) {
                         updateConnectButton(true);
+                        startKeepAlive(message);
                     } else if (message.contains("已断开")) {
                         updateConnectButton(false);
                         stopTimerSend();
+                        stopKeepAlive();
                     }
                 }
             });
@@ -207,6 +256,20 @@ public class MainActivity extends Activity {
         tvStatus = (TextView) findViewById(R.id.tvStatus);
         tvReceive = (TextView) findViewById(R.id.tvReceive);
         svReceive = (ScrollView) findViewById(R.id.svReceive);
+        // 手指在报文区上拖动/选中时，不去纠正滚动位置，避免和用户抢
+        svReceive.setOnTouchListener(new View.OnTouchListener() {
+            @Override
+            public boolean onTouch(View v, android.view.MotionEvent event) {
+                int action = event.getActionMasked();
+                if (action == android.view.MotionEvent.ACTION_DOWN) {
+                    logTouching = true;
+                } else if (action == android.view.MotionEvent.ACTION_UP
+                        || action == android.view.MotionEvent.ACTION_CANCEL) {
+                    logTouching = false;
+                }
+                return false;
+            }
+        });
         
         settingsView = getLayoutInflater().inflate(R.layout.dialog_settings, null);
         spCharset = (Spinner) settingsView.findViewById(R.id.spCharset);
@@ -216,7 +279,17 @@ public class MainActivity extends Activity {
         cbTimer = (CheckBox) settingsView.findViewById(R.id.cbTimer);
         etTimerGap = (EditText) settingsView.findViewById(R.id.etTimerGap);
 
-        cbAutoScroll = (CheckBox) settingsView.findViewById(R.id.cbAutoScroll);
+        cbAutoScroll = (CheckBox) findViewById(R.id.cbAutoScroll);
+        // 点「自动滚动」整块（勾选框和文字）都能切换
+        View autoScrollWrap = findViewById(R.id.llAutoScroll);
+        if (autoScrollWrap != null && cbAutoScroll != null) {
+            autoScrollWrap.setOnClickListener(new View.OnClickListener() {
+                @Override
+                public void onClick(View v) {
+                    cbAutoScroll.setChecked(!cbAutoScroll.isChecked());
+                }
+            });
+        }
         cbTimestamp = (CheckBox) settingsView.findViewById(R.id.cbTimestamp);
         etGap = (EditText) settingsView.findViewById(R.id.etGap);
         tvGapLabel = (TextView) settingsView.findViewById(R.id.tvGapLabel);
@@ -249,21 +322,44 @@ public class MainActivity extends Activity {
 
         Button btnConnect = (Button) findViewById(R.id.btnConnect);
         Button btnSend = (Button) findViewById(R.id.btnSend);
-        Button btnClear = (Button) settingsView.findViewById(R.id.btnClear);
+        View btnClear = findViewById(R.id.btnClear);
         Button btnSave = (Button) settingsView.findViewById(R.id.btnSave);
-        Button btnMenu = (Button) findViewById(R.id.btnFab);
+        View btnMenu = findViewById(R.id.btnFab);
+
+        // 齿轮常态缓慢旋转；点击时加速转一圈再打开设置
+        final android.animation.ObjectAnimator idleSpin =
+                android.animation.ObjectAnimator.ofFloat(btnMenu, "rotation", 0f, 360f);
+        idleSpin.setDuration(6000);
+        idleSpin.setRepeatCount(android.animation.ValueAnimator.INFINITE);
+        idleSpin.setInterpolator(new android.view.animation.LinearInterpolator());
+        idleSpin.start();
 
         btnMenu.setOnClickListener(new View.OnClickListener() {
             @Override
             public void onClick(View v) {
-                showSettingsDialog();
+                idleSpin.cancel();
+                v.setRotation(0f);
+                android.animation.ObjectAnimator anim =
+                        android.animation.ObjectAnimator.ofFloat(v, "rotation", 0f, 360f);
+                anim.setDuration(420);
+                anim.setInterpolator(new android.view.animation.DecelerateInterpolator());
+                anim.addListener(new android.animation.AnimatorListenerAdapter() {
+                    @Override
+                    public void onAnimationEnd(android.animation.Animator animation) {
+                        idleSpin.start();
+                    }
+                });
+                anim.start();
+                v.postDelayed(new Runnable() {
+                    @Override
+                    public void run() {
+                        showSettingsDialog();
+                    }
+                }, 300);
             }
         });
 
-        setupQuickButton(settingsView, R.id.btnCmd1, "AT+RST");
-        setupQuickButton(settingsView, R.id.btnCmd2, "AT+GMR");
-        setupQuickButton(settingsView, R.id.btnCmd3, "AT+CWLAP");
-        setupQuickButton(settingsView, R.id.btnCmd4, "GET_DATA");
+        buildQuickCommands();
 
         initSpinners();
 
@@ -313,6 +409,11 @@ public class MainActivity extends Activity {
         usbReceiver = new BroadcastReceiver() {
             @Override
             public void onReceive(Context context, Intent intent) {
+                if (UsbManager.ACTION_USB_DEVICE_DETACHED.equals(intent.getAction())) {
+                    // 输入设备被拔掉：立刻收尾成未连接，便于重新点连接
+                    handleUsbLost("设备已拔出");
+                    return;
+                }
                 if (ACTION_USB_PERMISSION.equals(intent.getAction())) {
                     synchronized (this) {
                         UsbDevice device;
@@ -333,10 +434,13 @@ public class MainActivity extends Activity {
             }
         };
 
+        IntentFilter usbFilter = new IntentFilter(ACTION_USB_PERMISSION);
+        usbFilter.addAction(UsbManager.ACTION_USB_DEVICE_DETACHED);
+        usbFilter.addAction(UsbManager.ACTION_USB_DEVICE_ATTACHED);
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) {
-            registerReceiver(usbReceiver, new IntentFilter(ACTION_USB_PERMISSION), Context.RECEIVER_NOT_EXPORTED);
+            registerReceiver(usbReceiver, usbFilter, Context.RECEIVER_NOT_EXPORTED);
         } else {
-            registerReceiver(usbReceiver, new IntentFilter(ACTION_USB_PERMISSION));
+            registerReceiver(usbReceiver, usbFilter);
         }
 
         bluetoothAdapter = BluetoothAdapter.getDefaultAdapter();
@@ -347,6 +451,20 @@ public class MainActivity extends Activity {
                 if (transport != null && transport.isConnected()) {
                     disconnectTransport();
                 } else {
+                    // 残留的半死连接先清掉，否则会挡住重新连接
+                    if (transport != null) {
+                        final SerialTransport old = transport;
+                        transport = null;
+                        new Thread(new Runnable() {
+                            @Override
+                            public void run() {
+                                try {
+                                    old.disconnect();
+                                } catch (Exception ignored) { }
+                            }
+                        }).start();
+                        updateConnectButton(false);
+                    }
                     connectSelected();
                 }
             }
@@ -362,6 +480,10 @@ public class MainActivity extends Activity {
             public void onClick(View v) {
                 tvReceive.setText("");
                 pendingBytes = new byte[0];
+                uiHandler.removeCallbacks(flushPendingLog);
+                pendingLogSegments.clear();
+                logAtLineStart = true;
+                lastChunkTimestamp = 0L;
             }
         });
 
@@ -371,14 +493,224 @@ public class MainActivity extends Activity {
         });
     }
 
-    private void setupQuickButton(View root, int btnId, final String cmdText) {
-        Button btn = (Button) root.findViewById(btnId);
+    /** 快捷指令：横向标签切换模块，点哪个标签就只显示那一组指令 */
+    private void buildQuickCommands() {
+        String[] tabNames = new String[]{"基础", "4G 网络", "2G 短信", "WiFi", "蓝牙", "定位", "串口"};
+        String[][] groups = new String[][]{
+                {"基础指令",
+                        "AT|测试连通", "ATE0|关回显", "ATE1|开回显", "AT+GMR|查固件版本",
+                        "ATI|查模块信息", "AT+RST|重启模块", "AT&F|恢复出厂设置",
+                        "AT+CMEE=1|开详细错误码"},
+                {"EC20 / 4G 移动网络",
+                        "AT+CPIN?|查SIM卡", "AT+CSQ|查信号质量", "AT+CREG?|查网络注册",
+                        "AT+CEREG?|查LTE注册", "AT+COPS?|查运营商", "AT+QNWINFO|查网络信息",
+                        "AT+CGDCONT?|查APN", "AT+CGATT?|查附着状态", "AT+CGPADDR|查本机IP",
+                        "AT+CGSN|查IMEI", "AT+QCCID|查ICCID", "AT+QENG=\"servingcell\"|查服务小区",
+                        "AT+CFUN=1|开射频", "AT+QPOWD|关机"},
+                {"SIM800 / 2G 短信",
+                        "AT+CSQ|查信号质量", "AT+CREG?|查网络注册", "AT+COPS?|查运营商",
+                        "AT+CMGF=1|短信文本模式", "AT+CMGS=\"10086\"|发短信", "AT+CMGR=1|读第1条短信",
+                        "AT+CMGD=1|删第1条短信", "AT+CSCS=\"GSM\"|设字符集", "AT+CSTT|设APN",
+                        "AT+CIICR|激活GPRS", "AT+CIFSR|查本机IP", "AT+CIPSHUT|关GPRS"},
+                {"WiFi 模块 ESP",
+                        "AT+CWMODE?|查WiFi模式", "AT+CWLAP|扫描附近WiFi", "AT+CWJAP|连接WiFi",
+                        "AT+CWAUTOCONN=1|开机自动连", "AT+CIFSR|查本机IP", "AT+CIPSTATUS|查连接状态",
+                        "AT+CIPSTART|建TCP连接", "AT+CIPSEND|发数据", "AT+CIPMUX=1|多连接模式",
+                        "AT+CIPMODE=1|透传模式", "AT+RST|重启模块"},
+                {"蓝牙模块 HC-05",
+                        "AT|测试连通", "AT+NAME?|查模块名", "AT+NAME=HC05|改模块名",
+                        "AT+ADDR?|查MAC地址", "AT+PSWD?|查配对码", "AT+PSWD=1234|改配对码",
+                        "AT+UART?|查串口参数", "AT+ROLE=0|设从机", "AT+ROLE=1|设主机",
+                        "AT+RESET|重启模块"},
+                {"GNSS / 定位",
+                        "AT+CGNSPWR=1|开GPS电源", "AT+CGNSINF|读定位信息", "AT+CGPS=1|开GPS",
+                        "AT+CGPSINFO|读GPS信息", "AT+CGPSSTATUS?|查定位状态",
+                        "AT+QGPS=1|开GNSS(移远)", "AT+QGPSLOC?|读位置(移远)", "AT+QGPSEND|关GNSS(移远)"},
+                {"串口 / 本地",
+                        "AT+UART?|查串口参数", "AT+IPR?|查波特率", "AT+IPR=115200|设波特率115200",
+                        "AT+UART=115200,8,1,0,0|设串口参数", "GET_DATA|请求数据"}
+        };
+        LinearLayout tabBar =
+                (LinearLayout) settingsView.findViewById(R.id.llCmdTabs);
+        LinearLayout container =
+                (LinearLayout) settingsView.findViewById(R.id.llQuickCmds);
+        if (tabBar == null || container == null) return;
+        tabBar.removeAllViews();
+        container.removeAllViews();
+        // 指令区固定高度，区内自己滚动：不让设置页外层 ScrollView 抢走滑动
+        final ScrollView svQuickCmds = (ScrollView) settingsView.findViewById(R.id.svQuickCmds);
+        if (svQuickCmds != null) {
+            svQuickCmds.setOnTouchListener(new View.OnTouchListener() {
+                @Override
+                public boolean onTouch(View v, android.view.MotionEvent event) {
+                    if (v.getParent() != null) {
+                        v.getParent().requestDisallowInterceptTouchEvent(true);
+                    }
+                    return false;
+                }
+            });
+        }
+        final java.util.ArrayList<TextView> tabs = new java.util.ArrayList<>();
+        final java.util.ArrayList<LinearLayout> panels = new java.util.ArrayList<>();
+
+        int seq = 0;
+        for (int g = 0; g < groups.length; g++) {
+            // 标签
+            TextView tab = new TextView(this);
+            String name = g < tabNames.length ? tabNames[g] : groups[g][0];
+            tab.setText(name);
+            tab.setTextSize(12);
+            tab.setGravity(android.view.Gravity.CENTER);
+            tab.setPadding(dp(12), dp(5), dp(12), dp(5));
+            LinearLayout.LayoutParams tlp = new LinearLayout.LayoutParams(
+                    LinearLayout.LayoutParams.WRAP_CONTENT,
+                    LinearLayout.LayoutParams.WRAP_CONTENT);
+            if (g > 0) tlp.leftMargin = dp(8);
+            tab.setLayoutParams(tlp);
+            tabs.add(tab);
+
+            // 该组的指令面板
+            LinearLayout panel = new LinearLayout(this);
+            panel.setOrientation(LinearLayout.VERTICAL);
+            panel.setLayoutParams(new LinearLayout.LayoutParams(
+                    LinearLayout.LayoutParams.MATCH_PARENT,
+                    LinearLayout.LayoutParams.WRAP_CONTENT));
+            String[] group = groups[g];
+            LinearLayout row = null;
+            int col = 0;
+            for (int i = 1; i < group.length; i++) {
+                if (col == 0) {
+                    row = new LinearLayout(this);
+                    row.setOrientation(LinearLayout.HORIZONTAL);
+                    LinearLayout.LayoutParams rp = new LinearLayout.LayoutParams(
+                            LinearLayout.LayoutParams.MATCH_PARENT,
+                            LinearLayout.LayoutParams.WRAP_CONTENT);
+                    if (panel.getChildCount() > 0) rp.topMargin = dp(5);
+                    row.setLayoutParams(rp);
+                    panel.addView(row);
+                }
+                String[] parts = group[i].split("\\|");
+                seq++;
+                // key 按「组序号 + 组内序号」命名，以后组顺序调整时自定义内容不错位
+                View btn = createQuickButton(row, "c" + g + "_" + i, parts[0], parts.length > 1 ? parts[1] : "");
+                if (col == 0) {
+                    android.widget.LinearLayout.LayoutParams bp =
+                            (android.widget.LinearLayout.LayoutParams) btn.getLayoutParams();
+                    bp.leftMargin = 0;
+                    bp.rightMargin = dp(5);
+                    btn.setLayoutParams(bp);
+                }
+                row.addView(btn);
+                col++;
+                if (col == 3) col = 0;
+            }
+            // 不足一行时补空位，保证每列等宽
+            while (col != 0 && col < 3) {
+                View placeholder = new View(this);
+                LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(0, dp(44), 1f);
+                lp.rightMargin = dp(5);
+                placeholder.setLayoutParams(lp);
+                row.addView(placeholder);
+                col++;
+            }
+            container.addView(panel);
+            panels.add(panel);
+
+            final int index = g;
+            tab.setOnClickListener(new View.OnClickListener() {
+                @Override
+                public void onClick(View v) {
+                    selectCmdTab(tabs, panels, index);
+                }
+            });
+            tabBar.addView(tab);
+        }
+        selectCmdTab(tabs, panels, 0);
+    }
+
+    /** 选中某个模块标签：只显示该组指令 */
+    private void selectCmdTab(java.util.List<TextView> tabs, java.util.List<LinearLayout> panels, int index) {
+        for (int i = 0; i < tabs.size(); i++) {
+            boolean on = i == index;
+            TextView tab = tabs.get(i);
+            tab.setTextColor(on ? 0xFFFFFFFF : 0xFF5A6673);
+            tab.setBackgroundResource(on ? R.drawable.tab_on : R.drawable.tab_off);
+            tab.setTypeface(null, on ? android.graphics.Typeface.BOLD : android.graphics.Typeface.NORMAL);
+            if (i < panels.size()) {
+                panels.get(i).setVisibility(on ? View.VISIBLE : View.GONE);
+            }
+        }
+        // 换组后指令区回到顶部
+        ScrollView sv = (ScrollView) settingsView.findViewById(R.id.svQuickCmds);
+        if (sv != null) sv.scrollTo(0, 0);
+    }
+
+    /** 一条快捷指令按钮：点击发送，长按可改名称和指令内容（存 prefs） */
+    private View createQuickButton(android.widget.LinearLayout parent, final String key,
+                                   final String defaultCmd, final String defaultLabel) {
+        View btn = getLayoutInflater().inflate(R.layout.item_quick_cmd, parent, false);
+        final String keyCmd = "cmd_" + key + "_text";
+        final String keyLabel = "cmd_" + key + "_label";
+        applyQuickButton(btn, prefs.getString(keyCmd, defaultCmd), prefs.getString(keyLabel, defaultLabel));
         btn.setOnClickListener(new View.OnClickListener() {
             @Override
             public void onClick(View v) {
-                sendData(cmdText, false);
+                sendData(prefs.getString(keyCmd, defaultCmd), false);
             }
         });
+        btn.setOnLongClickListener(new View.OnLongClickListener() {
+            @Override
+            public boolean onLongClick(View v) {
+                showEditCmdDialog(v, keyCmd, keyLabel, defaultCmd, defaultLabel);
+                return true;
+            }
+        });
+        return btn;
+    }
+
+    /** 把指令和中文说明写进按钮的两行文字里，指令太长时自动缩小字号 */
+    private void applyQuickButton(View btn, String cmd, String label) {
+        TextView tvCmd = (TextView) btn.findViewById(R.id.tvCmdText);
+        TextView tvLabel = (TextView) btn.findViewById(R.id.tvCmdLabel);
+        if (tvCmd == null || tvLabel == null) return;
+        tvCmd.setText(cmd);
+        tvLabel.setText(label == null ? "" : label);
+        int size = cmd.length() > 11 ? 9 : (cmd.length() > 8 ? 10 : 11);
+        tvCmd.setTextSize(size);
+    }
+
+    /** dp 转像素 */
+    private int dp(int value) {
+        return (int) (value * getResources().getDisplayMetrics().density + 0.5f);
+    }
+
+    /** 编辑某个快捷指令：改中文说明和实际发送的指令 */
+    private void showEditCmdDialog(final View btn, final String keyCmd, final String keyLabel,
+                                   final String defaultCmd, final String defaultLabel) {
+        View view = getLayoutInflater().inflate(R.layout.dialog_cmd, null);
+        final EditText etLabel = (EditText) view.findViewById(R.id.etCmdLabel);
+        final EditText etCmd = (EditText) view.findViewById(R.id.etCmdText);
+        etLabel.setText(prefs.getString(keyLabel, defaultLabel));
+        etCmd.setText(prefs.getString(keyCmd, defaultCmd));
+        etCmd.setSelection(etCmd.getText().length());
+        new AlertDialog.Builder(this)
+                .setTitle("编辑快捷指令")
+                .setView(view)
+                .setPositiveButton("保存", new DialogInterface.OnClickListener() {
+                    @Override
+                    public void onClick(DialogInterface dialog, int which) {
+                        String cmd = etCmd.getText().toString().trim();
+                        String label = etLabel.getText().toString().trim();
+                        if (cmd.length() == 0) {
+                            showToast("指令不能为空");
+                            return;
+                        }
+                        prefs.edit().putString(keyCmd, cmd).putString(keyLabel, label).apply();
+                        applyQuickButton(btn, cmd, label);
+                    }
+                })
+                .setNegativeButton("取消", null)
+                .show();
     }
 
     /** 复用对话框视图前先从旧 parent 摘除，避免二次 setView 崩溃 */
@@ -729,12 +1061,56 @@ public class MainActivity extends Activity {
 
     private void disconnectTransport() {
         stopTimerSend();
+        stopKeepAlive();
         if (transport != null) {
-            transport.disconnect();
+            try {
+                transport.disconnect();
+            } catch (Exception ignored) { }
             transport = null;
         }
         pendingBytes = new byte[0];
         tvStatus.setText("已断开");
+        updateConnectButton(false);
+    }
+
+    /** 连接期间起常驻前台服务：App 在后台或熄屏时进程不被冻结，日志继续接收 */
+    private void startKeepAlive(String statusText) {
+        String mode = (statusText != null && statusText.contains("蓝牙")) ? "蓝牙" : "USB";
+        Intent intent = new Intent(this, SerialKeepAliveService.class);
+        intent.putExtra(SerialKeepAliveService.EXTRA_MODE, mode);
+        try {
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+                startForegroundService(intent);
+            } else {
+                startService(intent);
+            }
+        } catch (Exception ignored) { }
+    }
+
+    private void stopKeepAlive() {
+        try {
+            stopService(new Intent(this, SerialKeepAliveService.class));
+        } catch (Exception ignored) { }
+    }
+
+    /** USB 输入设备拔出/读取失败：清掉连接并恢复成「连接」按钮，不用重启软件 */
+    private void handleUsbLost(String statusText) {
+        if (!(transport instanceof UsbSerialTransport)) return;
+        final SerialTransport old = transport;
+        transport = null;
+        stopTimerSend();
+        stopKeepAlive();
+        pendingBytes = new byte[0];
+        // 设备已不在，关闭动作放后台，避免主线程卡住
+        new Thread(new Runnable() {
+            @Override
+            public void run() {
+                try {
+                    old.disconnect();
+                } catch (Exception ignored) { }
+            }
+        }).start();
+        tvStatus.setText(statusText);
         updateConnectButton(false);
     }
 
@@ -788,44 +1164,83 @@ public class MainActivity extends Activity {
 
     /** 把一段数据写入接收区；开启时间戳时按分包间隔断行并打上时间 */
     private void emitReceive(String text) {
-        final int keepY = svReceive.getScrollY();
+        if (text == null) return;
+        // 报文已处在行首时，设备自带的开头 \r\n 会被渲染成空行，先丢掉
+        if (logAtLineStart) {
+            int s = 0;
+            while (s < text.length() && (text.charAt(s) == '\n' || text.charAt(s) == '\r')) {
+                s++;
+            }
+            if (s > 0) text = text.substring(s);
+        }
+        // 纯空行/纯空白的包不写入，避免一上来就凭空换行
+        if (text.trim().length() == 0) return;
+
+        SpannableStringBuilder seg = new SpannableStringBuilder();
         if (cbTimestamp.isChecked()) {
             long now = System.currentTimeMillis();
             if (now - lastChunkTimestamp > getPacketGapMs()) {
-                CharSequence cur = tvReceive.getText();
-                if (cur.length() > 0 && !cur.toString().endsWith("\n")) {
-                    tvReceive.append("\n");
+                // 上一条不是以换行结尾时先补一个换行，报文才从新行首开始
+                if (!logAtLineStart) {
+                    seg.append('\n');
                 }
-                tvReceive.append(buildTimestampSpan(now));
-                // 时间戳另起一行后，丢掉紧跟的空行
-                int start = 0;
-                while (start < text.length() && (text.charAt(start) == '\n' || text.charAt(start) == '\r')) {
-                    start++;
-                }
-                if (start > 0) {
-                    text = text.substring(start);
-                }
+                seg.append(buildTimestampSpan(now));
                 lastChunkTimestamp = now;
             }
         }
-        tvReceive.append(text);
-        applyWrapIndent();
-        if (cbAutoScroll.isChecked()) {
-            svReceive.post(new Runnable() {
-                @Override
-                public void run() {
-                    svReceive.fullScroll(ScrollView.FOCUS_DOWN);
-                }
-            });
-        } else {
-            // 关闭自动滚动：新报文追加后把视图拉回原位置，不被顶动
-            svReceive.post(new Runnable() {
-                @Override
-                public void run() {
-                    svReceive.scrollTo(0, keepY);
-                }
-            });
+        seg.append(text);
+        logAtLineStart = text.endsWith("\n") || text.endsWith("\r");
+
+        // 入队后合并写入：高频数据只在同一帧写一次，避免频繁重排导致卡顿和视口乱跳
+        if (pendingLogSegments.size() > 4000) {
+            pendingLogSegments.clear();
         }
+        pendingLogSegments.add(seg);
+        uiHandler.removeCallbacks(flushPendingLog);
+        uiHandler.post(flushPendingLog);
+    }
+
+    /** 日志过长时从头裁掉一段，保证滚动顺滑；返回是否发生过裁剪 */
+    private boolean trimLog() {
+        CharSequence cs = tvReceive.getText();
+        if (!(cs instanceof android.text.Editable)) return false;
+        android.text.Editable ed = (android.text.Editable) cs;
+        int len = ed.length();
+        if (len <= MAX_LOG_CHARS) return false;
+        int cutTo = len - MAX_LOG_CHARS + MAX_LOG_CHARS / 5;
+        if (cutTo <= 0) return false;
+        int nl = ed.toString().indexOf('\n', cutTo);
+        if (nl < 0) nl = cutTo - 1;
+        int cutEnd = nl + 1;
+        int lines = 0;
+        for (int i = 0; i < cutEnd; i++) {
+            if (ed.charAt(i) == '\n') lines++;
+        }
+        int shift = lines * Math.max(1, tvReceive.getLineHeight());
+        try {
+            ed.delete(0, cutEnd);
+        } catch (Exception e) {
+            return false;
+        }
+        if (!logTouching) {
+            int y = svReceive.getScrollY() - shift;
+            if (y < 0) y = 0;
+            svReceive.scrollTo(0, y);
+        }
+        return true;
+    }
+
+    /** 报文滚到底部：直接算目标位置后 scrollTo，不请求焦点 */
+    private void scrollLogToBottom() {
+        svReceive.post(new Runnable() {
+            @Override
+            public void run() {
+                int target = tvReceive.getHeight() - svReceive.getHeight()
+                        + svReceive.getPaddingTop() + svReceive.getPaddingBottom();
+                if (target < 0) target = 0;
+                svReceive.scrollTo(0, target);
+            }
+        });
     }
 
     /** 蓝色、短格式、固定长度的时间戳：[mm:ss.S] 后跟一个空格，正文统一从同一列开始 */
@@ -839,39 +1254,7 @@ public class MainActivity extends Activity {
         return ssb;
     }
 
-    /** 自动折行、以及报文自带换行后的续行，都缩进到正文列，不跑到时间戳左边 */
-    private void applyWrapIndent() {
-        CharSequence cs = tvReceive.getText();
-        if (!(cs instanceof Spannable)) return;
-        Spannable sp = (Spannable) cs;
-        // 清掉旧缩进
-        LeadingMarginSpan[] old = sp.getSpans(0, sp.length(), LeadingMarginSpan.class);
-        for (LeadingMarginSpan s : old) sp.removeSpan(s);
-        if (sp.length() == 0 || !cbTimestamp.isChecked()) return;
-        int indent = (int) Math.ceil(tvReceive.getPaint().measureText("[59:59.9] "));
-        String text = sp.toString();
-        int start = 0;
-        boolean firstPara = true;
-        while (start < text.length()) {
-            int nl = text.indexOf('\n', start);
-            int cr = text.indexOf('\r', start);
-            int br = -1;
-            if (nl >= 0 && cr >= 0) br = Math.min(nl, cr);
-            else if (nl >= 0) br = nl;
-            else br = cr;
-            int end = (br == -1) ? text.length() : br;
-            if (end > start) {
-                // 首段首行顶格（时间戳在最左），其余段首行也缩进一个时间戳宽度
-                LeadingMarginSpan span = firstPara
-                        ? new LeadingMarginSpan.Standard(0, indent)
-                        : new LeadingMarginSpan.Standard(indent, indent);
-                sp.setSpan(span, start, end, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
-            }
-            if (br == -1) break;
-            start = br + 1;
-            firstPara = false;
-        }
-    }
+    /** 报文全部顶格显示（不再做续行缩进对齐） */
 
     /** 保存接收区内容到 Download/SerialDebug 目录 */
     private void saveReceiveLog() {
@@ -1023,6 +1406,8 @@ public class MainActivity extends Activity {
                     .apply();
         }
         disconnectTransport();
+        uiHandler.removeCallbacks(flushPendingLog);
+        pendingLogSegments.clear();
         try {
             unregisterReceiver(usbReceiver);
         } catch (Exception ignored) {}
